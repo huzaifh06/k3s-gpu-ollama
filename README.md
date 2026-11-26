@@ -122,7 +122,7 @@ python3 -m http.server 8888
 | Phi-3.5 mini | ~2.8 GB | Yes |
 | Llama 3.1 8B | ~5.5 GB | No, spills to CPU |
 
-Llama 3.2 1B measured about 129 tokens/s, with a 3.6 s cold load into VRAM.
+Llama 3.2 1B on Ollama 0.40.18 measured about 23 tokens/s at 100% GPU and 1.5 GB VRAM. The first request after a pod start took about 26 s to load the model into VRAM.
 
 ## Troubleshooting
 

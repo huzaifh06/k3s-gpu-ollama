@@ -81,7 +81,7 @@ spec:
         kubernetes.io/hostname: <NODE_NAME>
       containers:
       - name: ollama
-        image: ollama/ollama:latest
+        image: ollama/ollama:0.40.18
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
