@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Inspector — Ollama</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Courier New',monospace;background:#0d1117;color:#c9d1d9;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+header{padding:10px 16px;background:#161b22;border-bottom:1px solid #30363d;display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap}
+header h1{font-size:13px;color:#58a6ff;letter-spacing:1px;text-transform:uppercase}
+select,input[type=range]{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:3px 7px;font-family:inherit;font-size:12px;border-radius:4px}
+.header-group{display:flex;align-items:center;gap:6px;font-size:11px;color:#8b949e}
+#status-dot{width:7px;height:7px;border-radius:50%;background:#3fb950;margin-left:auto;flex-shrink:0}
+#status-dot.busy{background:#d29922;animation:pulse 1s infinite}
+#status-dot.error{background:#f85149}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+main{display:flex;flex:1;overflow:hidden}
+
+/* LEFT */
+#left{display:flex;flex-direction:column;flex:1;min-width:0}
+#token-stream{flex:1;padding:14px 16px;overflow-y:auto;line-height:2;font-size:14px;word-break:break-word}
+.token{display:inline;padding:2px 1px;border-radius:2px;cursor:default;position:relative;transition:background .15s}
+.token:hover .tok-tip{display:block}
+.tok-tip{display:none;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:#161b22;border:1px solid #30363d;border-radius:4px;padding:5px 8px;white-space:nowrap;font-size:11px;z-index:10;pointer-events:none;min-width:120px}
+.tok-tip .tip-token{color:#e3b341;margin-bottom:2px}
+.tok-tip .tip-row{display:flex;justify-content:space-between;gap:12px}
+.tok-tip .tip-label{color:#8b949e}
+.tok-tip .tip-val{color:#c9d1d9}
+.cursor{display:inline-block;width:2px;height:1em;background:#58a6ff;vertical-align:text-bottom;animation:blink .7s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.prompt-echo{color:#6e7681}
+
+#input-area{padding:10px;border-top:1px solid #30363d;display:flex;gap:8px;flex-shrink:0}
+#prompt-input{flex:1;background:#161b22;border:1px solid #30363d;color:#c9d1d9;padding:7px 10px;font-family:inherit;font-size:13px;border-radius:6px;resize:none;height:56px}
+#prompt-input:focus{outline:none;border-color:#58a6ff}
+#send-btn{background:#238636;border:none;color:#fff;padding:0 14px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px}
+#send-btn:disabled{background:#21262d;color:#8b949e;cursor:not-allowed}
+#send-btn:hover:not(:disabled){background:#2ea043}
+
+/* RIGHT */
+#right{width:280px;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid #30363d;flex-shrink:0}
+#right-scroll{overflow-y:auto;flex:1}
+.panel{padding:12px;border-bottom:1px solid #30363d}
+.panel h2{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#8b949e;margin-bottom:9px}
+
+/* Stats */
+#stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat-box{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:7px 9px}
+.stat-box .slabel{font-size:9px;color:#8b949e;text-transform:uppercase;letter-spacing:.5px}
+.stat-box .sval{font-size:18px;color:#58a6ff;font-weight:bold;margin-top:1px}
+.stat-box .sunit{font-size:9px;color:#8b949e}
+
+/* Confidence chart */
+#conf-chart{height:60px;position:relative;background:#161b22;border:1px solid #30363d;border-radius:4px;overflow:hidden}
+#conf-bars{display:flex;align-items:flex-end;height:100%;gap:1px;padding:2px}
+.cbar{flex:1;min-width:2px;border-radius:1px 1px 0 0;transition:height .1s}
+#conf-avg{font-size:10px;color:#8b949e;margin-top:4px;text-align:center}
+
+/* Legend */
+.legend{display:flex;align-items:center;gap:6px;font-size:10px;color:#8b949e;margin-top:6px}
+.legend-grad{flex:1;height:8px;border-radius:3px;background:linear-gradient(to right,#f85149,#d29922,#3fb950)}
+.legend-label-l{color:#f85149}
+.legend-label-r{color:#3fb950}
+
+/* Timing */
+#timing-section{display:flex;flex-direction:column;gap:5px}
+.timing-row{display:flex;align-items:center;gap:6px;font-size:10px}
+.timing-label{color:#8b949e;width:80px;flex-shrink:0}
+.timing-bar-wrap{flex:1;height:5px;background:#21262d;border-radius:3px;overflow:hidden}
+.timing-bar{height:100%;border-radius:3px;transition:width .3s}
+.timing-val{color:#c9d1d9;width:50px;text-align:right;flex-shrink:0}
+
+/* Token log */
+#token-log{font-size:10px;max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.log-row{display:flex;gap:5px;align-items:center}
+.log-idx{color:#6e7681;width:24px;text-align:right;flex-shrink:0}
+.log-tok{padding:1px 3px;border-radius:2px;word-break:break-all;flex:1}
+.log-prob{width:34px;text-align:right;flex-shrink:0;font-size:9px}
+.log-bar-wrap{width:28px;height:4px;background:#21262d;border-radius:2px;overflow:hidden;flex-shrink:0}
+.log-bar{height:100%;border-radius:2px}
+
+/* Info box */
+#info-box{font-size:10px;color:#8b949e;line-height:1.6}
+#info-box .info-hl{color:#58a6ff}
+#info-box .info-warn{color:#d29922}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ LLM Inspector</h1>
+  <select id="model-select">
+    <option value="llama3.2:1b">llama3.2:1b</option>
+    <option value="llama3.2:3b">llama3.2:3b</option>
+    <option value="llama3.2:3b-16k">llama3.2:3b-16k</option>
+  </select>
+  <div class="header-group">temp <input type="range" id="temp-slider" min="0" max="2" step="0.05" value="0.7" style="width:70px"> <span id="temp-val">0.7</span></div>
+  <div class="header-group">top_p <input type="range" id="topp-slider" min="0.1" max="1" step="0.05" value="0.9" style="width:70px"> <span id="topp-val">0.9</span></div>
+  <span id="status-dot" title="Connecting..."></span>
+</header>
+
+<main>
+  <div id="left">
+    <div id="token-stream"><span style="color:#6e7681;font-size:13px">Send a prompt — tokens appear here, coloured by how confident the model was.<br><br><span style="color:#3fb950">■</span> green = model was certain (p ≈ 1) &nbsp; <span style="color:#f85149">■</span> red = model was guessing (p ≈ 0)</span></div>
+    <div id="input-area">
+      <textarea id="prompt-input" placeholder="Ask something… (Ctrl+Enter to send)"></textarea>
+      <button id="send-btn">Send</button>
+    </div>
+  </div>
+
+  <div id="right">
+    <div id="right-scroll">
+
+      <div class="panel">
+        <h2>Live Stats</h2>
+        <div id="stats-grid">
+          <div class="stat-box"><div class="slabel">Tokens</div><div class="sval" id="s-tokens">—</div></div>
+          <div class="stat-box"><div class="slabel">Speed</div><div class="sval" id="s-speed">—</div><div class="sunit">tok/s</div></div>
+          <div class="stat-box"><div class="slabel">TTFT</div><div class="sval" id="s-ttft">—</div><div class="sunit">ms</div></div>
+          <div class="stat-box"><div class="slabel">Avg conf</div><div class="sval" id="s-avgconf">—</div><div class="sunit">%</div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Confidence per Token</h2>
+        <div id="conf-chart"><div id="conf-bars"></div></div>
+        <div id="conf-avg">Hover tokens in the stream to inspect probability</div>
+        <div class="legend">
+          <span class="legend-label-l">uncertain</span>
+          <div class="legend-grad"></div>
+          <span class="legend-label-r">certain</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Timing Breakdown</h2>
+        <div id="timing-section">
+          <div class="timing-row"><span class="timing-label">Load model</span><div class="timing-bar-wrap"><div class="timing-bar" id="bar-load" style="width:0%;background:#8957e5"></div></div><span class="timing-val" id="val-load">—</span></div>
+          <div class="timing-row"><span class="timing-label">Prompt eval</span><div class="timing-bar-wrap"><div class="timing-bar" id="bar-prompt" style="width:0%;background:#d29922"></div></div><span class="timing-val" id="val-prompt">—</span></div>
+          <div class="timing-row"><span class="timing-label">Generate</span><div class="timing-bar-wrap"><div class="timing-bar" id="bar-gen" style="width:0%;background:#3fb950"></div></div><span class="timing-val" id="val-gen">—</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Token Log</h2>
+        <div id="token-log"><span style="color:#6e7681">tokens appear here…</span></div>
+      </div>
+
+      <div class="panel">
+        <h2>What You're Seeing</h2>
+        <div id="info-box">
+          <span class="info-hl">Colour = model confidence.</span> Each token is coloured by its probability — the output of the final softmax over the ~128k vocabulary.<br><br>
+          <span class="info-warn">Red tokens</span> are where the model was uncertain — temperature &amp; sampling matter most here.<br><br>
+          <span class="info-hl">Green tokens</span> are where the model was locked in — the next word was almost inevitable given the context.<br><br>
+          To see <strong>attention patterns &amp; layer activations</strong>, run llm-viz locally:<br>
+          <code style="color:#3fb950;font-size:9px">git clone https://github.com/bbycroft/llm-viz<br>cd llm-viz && npm i && npm run dev</code><br><br>
+          That shows GPT-2 (same architecture) in interactive 3D — every matrix multiply Karpathy describes.
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script>
+// Override with ?ollama=http://<host>:11434 — Ollama must allow this origin via OLLAMA_ORIGINS
+const OLLAMA = new URLSearchParams(location.search).get('ollama') || 'http://localhost:11434';
+const $stream   = document.getElementById('token-stream');
+const $log      = document.getElementById('token-log');
+const $sendBtn  = document.getElementById('send-btn');
+const $input    = document.getElementById('prompt-input');
+const $model    = document.getElementById('model-select');
+const $dot      = document.getElementById('status-dot');
+const $confBars = document.getElementById('conf-bars');
+const $confAvg  = document.getElementById('conf-avg');
+const el = id => document.getElementById(id);
+
+// sliders
+const $temp = el('temp-slider'), $tempVal = el('temp-val');
+const $topp = el('topp-slider'), $toppVal = el('topp-val');
+$temp.oninput = () => $tempVal.textContent = (+$temp.value).toFixed(2);
+$topp.oninput = () => $toppVal.textContent = (+$topp.value).toFixed(2);
+
+// ping
+fetch(`${OLLAMA}/api/tags`).then(r => {
+  $dot.className = r.ok ? '' : 'error';
+  $dot.title = r.ok ? 'Connected to Ollama' : 'Cannot reach Ollama';
+}).catch(() => { $dot.className='error'; $dot.title=`Cannot reach ${OLLAMA}`; });
+
+$input.addEventListener('keydown', e => { if(e.ctrlKey && e.key==='Enter') send(); });
+$sendBtn.addEventListener('click', send);
+
+function probToColor(p) {
+  // red (0) → yellow (0.5) → green (1)
+  if (p < 0.5) {
+    const t = p * 2;
+    const r = 248, g = Math.round(81 + (162-81)*t), b = 73;
+    return `rgb(${r},${g},${b})`;
+  } else {
+    const t = (p - 0.5) * 2;
+    const r = Math.round(210 + (63-210)*t), g = Math.round(153 + (185-153)*t), b = Math.round(34 + (80-34)*t);
+    return `rgb(${r},${g},${b})`;
+  }
+}
+
+function probToBg(p) {
+  // subtle background tint
+  if (p < 0.3) return 'rgba(248,81,73,0.18)';
+  if (p < 0.6) return 'rgba(210,153,34,0.14)';
+  return 'rgba(63,185,80,0.12)';
+}
+
+async function send() {
+  const prompt = $input.value.trim();
+  if (!prompt) return;
+
+  $sendBtn.disabled = true;
+  $dot.className = 'busy';
+  $input.value = '';
+
+  $stream.innerHTML = `<span class="prompt-echo">${escHtml(prompt)}</span>\n\n`;
+  $log.innerHTML = '';
+  $confBars.innerHTML = '';
+  $confAvg.textContent = 'Generating…';
+  ['s-tokens','s-speed','s-ttft','s-avgconf'].forEach(id => el(id).textContent='—');
+  ['load','prompt','gen'].forEach(k => { el(`bar-${k}`).style.width='0%'; el(`val-${k}`).textContent='—'; });
+
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  $stream.appendChild(cursor);
+
+  let count = 0, start = Date.now(), ttft = null, lastT = start;
+  const probs = [], speeds = [];
+
+  try {
+    const res = await fetch(`${OLLAMA}/api/generate`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: $model.value,
+        prompt,
+        stream: true,
+        logprobs: true,
+        options: {
+          temperature: +$temp.value,
+          top_p: +$topp.value
+        }
+      })
+    });
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      const lines = dec.decode(value).split('\n').filter(Boolean);
+
+      for (const line of lines) {
+        let d;
+        try { d = JSON.parse(line); } catch { continue; }
+
+        if (d.response !== undefined && !d.done) {
+          const now = Date.now();
+          if (!ttft) { ttft = now - start; el('s-ttft').textContent = ttft; }
+          const gap = now - lastT; lastT = now;
+          count++;
+
+          // logprob → probability
+          const lp = d.logprobs?.[0]?.logprob ?? null;
+          const prob = lp !== null ? Math.exp(lp) : null;
+          if (prob !== null) probs.push(prob);
+
+          speeds.push(1000/Math.max(gap,1));
+          if (speeds.length > 15) speeds.shift();
+          const spd = (speeds.reduce((a,b)=>a+b,0)/speeds.length).toFixed(1);
+          const avgConf = probs.length ? (probs.reduce((a,b)=>a+b,0)/probs.length*100).toFixed(0) : '—';
+
+          // stream token
+          const span = document.createElement('span');
+          span.className = 'token';
+          span.textContent = d.response;
+          if (prob !== null) {
+            span.style.background = probToBg(prob);
+            span.style.borderBottom = `2px solid ${probToColor(prob)}`;
+            // tooltip
+            const tip = document.createElement('div');
+            tip.className = 'tok-tip';
+            const pct = (prob*100).toFixed(1);
+            const logprobFmt = lp.toFixed(3);
+            tip.innerHTML = `<div class="tip-token">"${escHtml(JSON.stringify(d.response).slice(1,-1))}"</div>
+              <div class="tip-row"><span class="tip-label">probability</span><span class="tip-val">${pct}%</span></div>
+              <div class="tip-row"><span class="tip-label">logprob</span><span class="tip-val">${logprobFmt}</span></div>
+              <div class="tip-row"><span class="tip-label">token #</span><span class="tip-val">${count}</span></div>`;
+            span.appendChild(tip);
+          }
+          $stream.insertBefore(span, cursor);
+          $stream.scrollTop = $stream.scrollHeight;
+
+          // confidence bar chart
+          if (prob !== null) {
+            const bar = document.createElement('div');
+            bar.className = 'cbar';
+            bar.style.height = Math.max(4, prob*100)+'%';
+            bar.style.background = probToColor(prob);
+            bar.title = `token ${count}: ${(prob*100).toFixed(1)}%`;
+            $confBars.appendChild(bar);
+          }
+
+          // token log row
+          if ($log.children.length===1 && !$log.querySelector('.log-row')) $log.innerHTML='';
+          const row = document.createElement('div');
+          row.className = 'log-row';
+          const bgColor = prob!==null ? probToBg(prob) : 'transparent';
+          const fgColor = prob!==null ? probToColor(prob) : '#c9d1d9';
+          const pctStr  = prob!==null ? (prob*100).toFixed(0)+'%' : '?';
+          const barW    = prob!==null ? Math.round(prob*28) : 0;
+          row.innerHTML = `<span class="log-idx">${count}</span>
+            <span class="log-tok" style="background:${bgColor};color:${fgColor}">${escHtml(JSON.stringify(d.response).slice(1,-1))}</span>
+            <span class="log-prob" style="color:${fgColor}">${pctStr}</span>
+            <div class="log-bar-wrap"><div class="log-bar" style="width:${barW}px;background:${fgColor}"></div></div>`;
+          $log.appendChild(row);
+          $log.scrollTop = $log.scrollHeight;
+
+          el('s-tokens').textContent = count;
+          el('s-speed').textContent = spd;
+          el('s-avgconf').textContent = avgConf;
+          $confAvg.textContent = `avg confidence ${avgConf}% · ${count} tokens`;
+        }
+
+        if (d.done) {
+          cursor.remove();
+          const ns = x => x ? (x/1e6).toFixed(0)+'ms' : '—';
+          const load = d.load_duration||0, pr = d.prompt_eval_duration||0, gen = d.eval_duration||0;
+          const tot = load+pr+gen||1;
+          el('val-load').textContent=ns(load); el('bar-load').style.width=(load/tot*100)+'%';
+          el('val-prompt').textContent=ns(pr);  el('bar-prompt').style.width=(pr/tot*100)+'%';
+          el('val-gen').textContent=ns(gen);    el('bar-gen').style.width=(gen/tot*100)+'%';
+          if (d.eval_count && d.eval_duration)
+            el('s-speed').textContent = (d.eval_count/(d.eval_duration/1e9)).toFixed(1);
+        }
+      }
+    }
+  } catch(e) {
+    cursor.remove();
+    $stream.innerHTML += `\n\n<span style="color:#f85149">Error: ${escHtml(e.message)}</span>`;
+    $dot.className = 'error';
+  }
+
+  $sendBtn.disabled = false;
+  $dot.className = '';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
