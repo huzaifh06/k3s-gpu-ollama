@@ -114,15 +114,15 @@ python3 -m http.server 8888
 
 ## What fits in 4GB VRAM
 
-| Model (Q4) | VRAM | Fits |
-|---|---|---|
-| Llama 3.2 1B | ~1.5 GB | Yes |
-| Gemma 2 2B | ~2.0 GB | Yes |
-| Llama 3.2 3B | ~2.5 GB | Yes |
-| Phi-3.5 mini | ~2.8 GB | Yes |
-| Llama 3.1 8B | ~5.5 GB | No, spills to CPU |
+Ollama sees 3.6 GiB of the 4 GB. Measured on a GTX 1650 Ti with Ollama 0.40.18, warm runs:
 
-Llama 3.2 1B on Ollama 0.40.18 measured about 23 tokens/s at 100% GPU and 1.5 GB VRAM. The first request after a pod start took about 26 s to load the model into VRAM.
+| Model | Context | Size | Placement | Generation |
+|---|---|---|---|---|
+| Llama 3.2 1B | 4,096 | 1.5 GB | 100% GPU | 23 tokens/s |
+| Llama 3.2 3B | 4,096 | 2.6 GB | 100% GPU | 13 tokens/s |
+| Llama 3.2 3B | 8,192 | 2.9 GB | 89% GPU | 9 tokens/s |
+
+Longer contexts push part of the model to the CPU; check `ollama ps`. 7–8B models need about 5 GB and run mostly on the CPU. The first request after a pod start takes 20–35 s to load the model into VRAM.
 
 ## Troubleshooting
 
