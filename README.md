@@ -60,7 +60,7 @@ Do **not** run `nvidia-ctk runtime configure --runtime=containerd`. It edits the
 
 ### 3. k3s runtime
 
-k3s v1.32+ scans `$PATH` on startup, finds `nvidia-container-runtime`, and adds the runtime to its generated containerd config. The `nvidia` RuntimeClass ships with k3s. No template is needed.
+k3s detects `nvidia-container-runtime` on startup and adds the runtime to its generated containerd config. The `nvidia` RuntimeClass ships with k3s. No template is needed.
 
 ```bash
 sudo journalctl -u k3s | grep "Found nvidia container runtime"
@@ -71,7 +71,7 @@ Pitfalls from older guides:
 
 - A `config.toml.tmpl` that also adds the nvidia block crashes k3s with `toml: table nvidia already exists`.
 - A template without `{{ template "base" . }}` replaces the whole base config, wiping CNI, and the node goes `NotReady`.
-- containerd 2.0 uses `config-v3.toml.tmpl` and the plugin path `io.containerd.cri.v1.runtime`; 1.7 used `config.toml.tmpl` and `io.containerd.grpc.v1.cri`.
+- k3s v1.31.6+ / v1.32.2+ ship containerd 2.0, which uses `config-v3.toml.tmpl` and the plugin path `io.containerd.cri.v1.runtime`; containerd 1.7 used `config.toml.tmpl` and `io.containerd.grpc.v1.cri`.
 
 If you already added a template, `sudo bash k3s-nvidia-runtime.sh` removes it and verifies the result.
 
@@ -133,5 +133,5 @@ Longer contexts push part of the model to the CPU; check `ollama ps`. 7–8B mod
 | Node `NotReady`, `cni plugin not initialized` | Same: the template is missing `{{ template "base" . }}` |
 | Device plugin: `No devices found` | Add `runtimeClassName: nvidia` to the DaemonSet |
 | Ollama pod `Pending`, `Insufficient nvidia.com/gpu` | Another pod holds the GPU; use `Recreate` and scale other GPU pods down |
-| Ollama logs `no CUDA GPUs detected` | Pod is missing `runtimeClassName` or the `nvidia.com/gpu` limit |
+| Ollama logs `inference compute ... library=cpu` | Pod is missing `runtimeClassName` or the `nvidia.com/gpu` limit |
 | Browser gets CORS errors | Set `OLLAMA_ORIGINS` |
