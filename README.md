@@ -120,7 +120,7 @@ Ollama sees 3.6 GiB of the 4 GB. Measured on a GTX 1650 Ti with Ollama 0.40.18, 
 |---|---|---|---|---|
 | Llama 3.2 1B | 4,096 | 1.5 GB | 100% GPU | 23 tokens/s |
 | Llama 3.2 3B | 4,096 | 2.6 GB | 100% GPU | 13 tokens/s |
-| Llama 3.2 3B | 8,192 | 2.9 GB | 89% GPU | 9 tokens/s |
+| Llama 3.2 3B | 8,192 | 2.9 GB | 89% GPU | 8–9 tokens/s |
 
 Longer contexts push part of the model to the CPU; check `ollama ps`. 7–8B models need about 5 GB and run mostly on the CPU. The first request after a pod start takes 20–35 s to load the model into VRAM.
 
