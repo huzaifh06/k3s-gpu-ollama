@@ -50,7 +50,7 @@ sudo reboot                                               # choose "Enroll MOK" 
 nvidia-smi
 ```
 
-With Secure Boot enabled, the DKMS-built module is unsigned and silently refuses to load until the MOK is enrolled.
+With Secure Boot enabled, the kernel refuses to load the DKMS-built module until its signing key (MOK) is enrolled.
 
 ### 2. Container toolkit
 
@@ -128,7 +128,7 @@ Longer contexts push part of the model to the CPU; check `ollama ps`. 7–8B mod
 
 | Symptom | Fix |
 |---|---|
-| `nvidia-smi`: no devices found | Enroll the MOK and reboot; after a kernel upgrade run `sudo dkms autoinstall` |
+| `nvidia-smi`: couldn't communicate with the NVIDIA driver | Enroll the MOK and reboot; after a kernel upgrade run `sudo dkms autoinstall` |
 | k3s won't start, `table nvidia already exists` | Remove `config.toml.tmpl` / `config-v3.toml.tmpl` and restart k3s |
 | Node `NotReady`, `cni plugin not initialized` | Same: the template is missing `{{ template "base" . }}` |
 | Device plugin: `No devices found` | Add `runtimeClassName: nvidia` to the DaemonSet |
